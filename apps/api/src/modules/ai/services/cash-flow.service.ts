@@ -1,0 +1,1 @@
+﻿import { Injectable } from '@nestjs/common'; import { PrismaService } from '@shared/database/prisma.service'; @Injectable() export class CashFlowService { constructor(private prisma: PrismaService) {} async analyze(tenantId: string, periods: number) { return { forecast: [] }; } async getHealthScore(tenantId: string) { return { score: 100, level: 'GOOD' }; } }

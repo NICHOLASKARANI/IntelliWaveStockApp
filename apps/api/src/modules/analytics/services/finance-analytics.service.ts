@@ -1,0 +1,1 @@
+﻿import { Injectable } from '@nestjs/common'; @Injectable() export class FinanceAnalyticsService { async getOverview(tenantId: string, query: any) { return {}; } async getRevenueVsExpense(tenantId: string, query: any) { return {}; } async getCashFlowAnalytics(tenantId: string, query: any) { return {}; } async getProfitMargins(tenantId: string, query: any) { return {}; } }

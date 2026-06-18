@@ -1,0 +1,31 @@
+{
+  "name": "intelliwavestockapp",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IntelliWaveStockApp - Enterprise SaaS ERP + AI Platform",
+  "scripts": {
+    "dev": "turbo dev",
+    "build": "turbo build",
+    "start": "turbo start",
+    "lint": "turbo lint",
+    "test": "turbo test",
+    "type-check": "turbo type-check",
+    "format": "prettier --write \"**/*.{ts,tsx,js,jsx,json,md}\"",
+    "db:migrate": "cd apps/api && pnpm prisma migrate dev",
+    "db:seed": "cd apps/api && pnpm prisma seed",
+    "db:studio": "cd apps/api && pnpm prisma studio",
+    "db:reset": "cd apps/api && pnpm prisma migrate reset --force",
+    "docker:up": "docker-compose -f infrastructure/docker/docker-compose.yml up -d",
+    "docker:down": "docker-compose -f infrastructure/docker/docker-compose.yml down",
+    "docker:prod": "docker-compose -f infrastructure/docker/docker-compose.prod.yml up -d",
+    "setup": "pnpm install && pnpm db:migrate && pnpm db:seed"
+  },
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@8.15.0",
+  "dependencies": {
+    "critters": "^0.0.25"
+  }
+}

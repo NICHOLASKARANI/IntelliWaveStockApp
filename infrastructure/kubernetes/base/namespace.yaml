@@ -1,0 +1,15 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intelliwave
+  labels:
+    app: intelliwave
+    environment: production
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: intelliwave-staging
+  labels:
+    app: intelliwave
+    environment: staging

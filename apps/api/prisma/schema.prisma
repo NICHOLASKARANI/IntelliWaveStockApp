@@ -1,0 +1,483 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model Tenant {
+  id         String   @id @default(uuid())
+  name       String
+  slug       String   @unique
+  email      String
+  phone      String?
+  tier       String   @default("FREE")
+  status     String   @default("TRIAL")
+  settings   Json     @default("{}")
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  users            User[]
+  organizations    Organization[]
+  subscriptions    Subscription[]
+  categories       Category[]
+  brands           Brand[]
+  units            Unit[]
+  products         Product[]
+  warehouses       Warehouse[]
+  stockMovements   StockMovement[]
+  customers        Customer[]
+  sales            Sale[]
+  invoices         Invoice[]
+  expenses         Expense[]
+  employees        Employee[]
+  payrolls         Payroll[]
+  suppliers        Supplier[]
+  purchaseOrders   PurchaseOrder[]
+  payments         Payment[]
+  transactions     Transaction[]
+  aiChatSessions   AIChatSession[]
+  auditLogs        AuditLog[]
+  tenantSettings   Setting[]
+
+  @@map("tenants")
+}
+
+model Organization {
+  id         String   @id @default(uuid())
+  tenantId   String
+  name       String
+  email      String?
+  phone      String?
+  country    String   @default("KE")
+  currency   String   @default("KES")
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+  deletedAt  DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  branches Branch[]
+  users    User[]
+
+  @@index([tenantId])
+  @@map("organizations")
+}
+
+model Branch {
+  id             String   @id @default(uuid())
+  organizationId String
+  name           String
+  isHeadquarters Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organization Organization @relation(fields: [organizationId], references: [id])
+  users       User[]
+  warehouses  Warehouse[]
+  sales       Sale[]
+
+  @@index([organizationId])
+  @@map("branches")
+}
+
+model User {
+  id             String   @id @default(uuid())
+  tenantId       String
+  organizationId String?
+  branchId       String?
+  email          String   @unique
+  passwordHash   String
+  firstName      String
+  lastName       String
+  role           String   @default("EMPLOYEE")
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  tenant       Tenant       @relation(fields: [tenantId], references: [id])
+  organization Organization? @relation(fields: [organizationId], references: [id])
+  branch       Branch?      @relation(fields: [branchId], references: [id])
+  sessions     Session[]
+  stockMovements StockMovement[]
+  salesAsCashier Sale[]     @relation("SaleCashier")
+  salesAsCreator Sale[]     @relation("SaleCreator")
+  expenses      Expense[]
+  aiChatSessions AIChatSession[]
+  auditLogs     AuditLog[]
+
+  @@index([tenantId])
+  @@map("users")
+}
+
+model Session {
+  id        String   @id @default(uuid())
+  userId    String
+  token     String   @unique
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model Category {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  slug      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  products Product[]
+
+  @@unique([tenantId, slug])
+  @@map("categories")
+}
+
+model Brand {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  createdAt DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  products Product[]
+
+  @@map("brands")
+}
+
+model Unit {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  symbol    String
+  createdAt DateTime @default(now())
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  products Product[]
+
+  @@map("units")
+}
+
+model Product {
+  id             String   @id @default(uuid())
+  tenantId       String
+  categoryId     String?
+  brandId        String?
+  unitId         String?
+  name           String
+  sku            String?
+  barcode        String?
+  costPrice      Float    @default(0)
+  sellingPrice   Float    @default(0)
+  reorderPoint   Int?
+  reorderQuantity Int?
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  category       Category?       @relation(fields: [categoryId], references: [id])
+  brand          Brand?          @relation(fields: [brandId], references: [id])
+  unit           Unit?           @relation(fields: [unitId], references: [id])
+  stockItems     StockItem[]
+  stockMovements StockMovement[]
+  saleItems      SaleItem[]
+
+  @@unique([tenantId, sku])
+  @@map("products")
+}
+
+model Warehouse {
+  id        String   @id @default(uuid())
+  tenantId  String
+  branchId  String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant         Tenant         @relation(fields: [tenantId], references: [id])
+  branch         Branch         @relation(fields: [branchId], references: [id])
+  stockItems     StockItem[]
+  stockMovements StockMovement[]
+
+  @@map("warehouses")
+}
+
+model StockItem {
+  id          String @id @default(uuid())
+  productId   String
+  warehouseId String
+  quantity    Float  @default(0)
+
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+
+  @@map("stock_items")
+}
+
+model StockMovement {
+  id          String   @id @default(uuid())
+  tenantId    String
+  productId   String
+  warehouseId String
+  type        String
+  quantity    Float
+  createdById String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  product   Product   @relation(fields: [productId], references: [id])
+  warehouse Warehouse @relation(fields: [warehouseId], references: [id])
+  createdBy User      @relation(fields: [createdById], references: [id])
+
+  @@map("stock_movements")
+}
+
+model Customer {
+  id        String   @id @default(uuid())
+  tenantId  String
+  firstName String?
+  lastName  String?
+  email     String?
+  phone     String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  deletedAt DateTime?
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  sales    Sale[]
+  invoices Invoice[]
+
+  @@map("customers")
+}
+
+model Sale {
+  id            String   @id @default(uuid())
+  tenantId      String
+  branchId      String
+  customerId    String?
+  cashierId     String
+  createdById   String
+  invoiceNumber String   @unique
+  subtotal      Float
+  total         Float
+  status        String   @default("PENDING")
+  paymentMethod String   @default("CASH")
+  saleDate      DateTime @default(now())
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant    Tenant    @relation(fields: [tenantId], references: [id])
+  branch    Branch    @relation(fields: [branchId], references: [id])
+  customer  Customer? @relation(fields: [customerId], references: [id])
+  cashier   User      @relation("SaleCashier", fields: [cashierId], references: [id])
+  createdBy User      @relation("SaleCreator", fields: [createdById], references: [id])
+  items     SaleItem[]
+
+  @@map("sales")
+}
+
+model SaleItem {
+  id        String @id @default(uuid())
+  saleId    String
+  productId String
+  quantity  Float
+  unitPrice Float
+  total     Float
+
+  sale    Sale    @relation(fields: [saleId], references: [id])
+  product Product @relation(fields: [productId], references: [id])
+
+  @@map("sale_items")
+}
+
+model Invoice {
+  id            String   @id @default(uuid())
+  tenantId      String
+  customerId    String
+  invoiceNumber String   @unique
+  dueDate       DateTime
+  subtotal      Float
+  total         Float
+  balanceDue    Float    @default(0)
+  status        String   @default("DRAFT")
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  customer Customer @relation(fields: [customerId], references: [id])
+
+  @@map("invoices")
+}
+
+model Expense {
+  id          String   @id @default(uuid())
+  tenantId    String
+  description String
+  amount      Float
+  status      String   @default("PENDING")
+  createdById String
+  createdAt   DateTime @default(now())
+
+  tenant    Tenant @relation(fields: [tenantId], references: [id])
+  createdBy User   @relation(fields: [createdById], references: [id])
+
+  @@map("expenses")
+}
+
+model Employee {
+  id             String   @id @default(uuid())
+  tenantId       String
+  firstName      String
+  lastName       String
+  email          String
+  employeeNumber String   @unique
+  hireDate       DateTime
+  salary         Float?
+  status         String   @default("ACTIVE")
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  tenant   Tenant    @relation(fields: [tenantId], references: [id])
+  payrolls Payroll[]
+
+  @@map("employees")
+}
+
+model Payroll {
+  id          String   @id @default(uuid())
+  tenantId    String
+  employeeId  String
+  period      String
+  basicSalary Float
+  netPay      Float
+  status      String   @default("DRAFT")
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  employee Employee @relation(fields: [employeeId], references: [id])
+
+  @@map("payrolls")
+}
+
+model Supplier {
+  id        String   @id @default(uuid())
+  tenantId  String
+  name      String
+  email     String?
+  phone     String?
+  createdAt DateTime @default(now())
+
+  tenant         Tenant          @relation(fields: [tenantId], references: [id])
+  purchaseOrders PurchaseOrder[]
+
+  @@map("suppliers")
+}
+
+model PurchaseOrder {
+  id          String   @id @default(uuid())
+  tenantId    String
+  supplierId  String
+  orderNumber String   @unique
+  status      String   @default("DRAFT")
+  total       Float    @default(0)
+  createdAt   DateTime @default(now())
+
+  tenant   Tenant   @relation(fields: [tenantId], references: [id])
+  supplier Supplier @relation(fields: [supplierId], references: [id])
+
+  @@map("purchase_orders")
+}
+
+model Payment {
+  id            String   @id @default(uuid())
+  tenantId      String
+  amount        Float
+  method        String   @default("CASH")
+  status        String   @default("PENDING")
+  paymentDate   DateTime @default(now())
+  createdAt     DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("payments")
+}
+
+model Transaction {
+  id        String   @id @default(uuid())
+  tenantId  String
+  gateway   String
+  amount    Float
+  status    String   @default("INITIATED")
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("transactions")
+}
+
+model Subscription {
+  id        String   @id @default(uuid())
+  tenantId  String   @unique
+  plan      String   @default("FREE")
+  status    String   @default("ACTIVE")
+  amount    Float    @default(0)
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model AIChatSession {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String
+  title     String?
+  messages  Json     @default("[]")
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User   @relation(fields: [userId], references: [id])
+
+  @@map("ai_chat_sessions")
+}
+
+model AuditLog {
+  id        String   @id @default(uuid())
+  tenantId  String
+  userId    String?
+  action    String
+  entity    String
+  createdAt DateTime @default(now())
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+  user   User?  @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
+
+model Setting {
+  id        String   @id @default(uuid())
+  tenantId  String
+  key       String
+  value     Json     @default("{}")
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tenant Tenant @relation(fields: [tenantId], references: [id])
+
+  @@unique([tenantId, key])
+  @@map("settings")
+}

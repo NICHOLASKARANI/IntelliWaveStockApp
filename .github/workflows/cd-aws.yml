@@ -1,0 +1,85 @@
+name: CD - Deploy to AWS EKS
+
+on:
+  workflow_run:
+    workflows: ["CI - Build & Test"]
+    types: [completed]
+    branches: [main]
+
+jobs:
+  deploy:
+    name: Deploy to Production
+    runs-on: ubuntu-latest
+    if: ${{ github.event.workflow_run.conclusion == 'success' }}
+    environment: production
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          aws-region: us-east-1
+
+      - name: Update kubeconfig
+        run: aws eks update-kubeconfig --name intelliwave-prod --region us-east-1
+
+      - name: Deploy API to EKS
+        uses: azure/k8s-deploy@v4
+        with:
+          manifests: |
+            infrastructure/kubernetes/base/namespace.yaml
+            infrastructure/kubernetes/base/configmap.yaml
+            infrastructure/kubernetes/services/api-deployment.yaml
+            infrastructure/kubernetes/services/api-service.yaml
+          images: |
+            intelliwave/api:${{ github.sha }}
+          imagepullsecrets: |
+            docker-registry
+
+      - name: Deploy Web to EKS
+        uses: azure/k8s-deploy@v4
+        with:
+          manifests: |
+            infrastructure/kubernetes/services/web-deployment.yaml
+            infrastructure/kubernetes/services/web-service.yaml
+          images: |
+            intelliwave/web:${{ github.sha }}
+          imagepullsecrets: |
+            docker-registry
+
+      - name: Apply Ingress
+        run: kubectl apply -f infrastructure/kubernetes/services/ingress.yaml
+
+      - name: Verify deployment
+        run: |
+          kubectl rollout status deployment/intelliwave-api -n intelliwave --timeout=300s
+          kubectl rollout status deployment/intelliwave-web -n intelliwave --timeout=300s
+
+      - name: Run database migrations
+        run: |
+          kubectl exec -n intelliwave deployment/intelliwave-api -- \
+            npx prisma migrate deploy
+
+      - name: Notify on success
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          payload: |
+            {
+              "text": "✅ Deployment to production successful!\nCommit: ${{ github.sha }}\nEnvironment: production\nURL: https://app.intelliwave.app"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}
+
+      - name: Notify on failure
+        if: failure()
+        uses: slackapi/slack-github-action@v1.24.0
+        with:
+          payload: |
+            {
+              "text": "❌ Deployment to production failed!\nCommit: ${{ github.sha }}\nCheck: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+            }
+        env:
+          SLACK_WEBHOOK_URL: ${{ secrets.SLACK_WEBHOOK_URL }}

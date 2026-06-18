@@ -1,0 +1,1 @@
+﻿import { Injectable } from '@nestjs/common'; import { Response } from 'express'; @Injectable() export class ExportService { async exportPDF(res: Response, data: any, filename: string) { return { exported: true }; } async exportCSV(res: Response, data: any[], filename: string) { return { exported: true }; } }
